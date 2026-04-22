@@ -38,7 +38,7 @@ public class PlayerInteract implements Listener {
 
         if (block == null || item == null || item.getType() != Material.DEBUG_STICK) return;
 
-        setInitialItemNBT(item);
+        setInitialItemNBT(item, block);
 
         boolean deny = isBlockedBlock(block) || hasBlockedProperties(item, block);
         if (deny) {
@@ -59,12 +59,25 @@ public class PlayerInteract implements Listener {
         }
     }
 
-    private void setInitialItemNBT(ItemStack item) {
+    private void setInitialItemNBT(ItemStack item, Block block) {
         NBT.modifyComponents(item, (nbt) -> {
             ReadWriteNBT state = nbt.getOrCreateCompound("minecraft:debug_stick_state");
-            if (!state.getKeys().isEmpty()) return;
 
-            state.setString(Material.POWERED_RAIL.getKey().toString(), "powered");
+            Map<?, ?> bList = findByMaterial(block.getType());
+            if (bList == null) return;
+
+            List<?> pList = (List<?>) bList.get("properties");
+            if (pList.isEmpty()) return;
+
+            String key = block.getType().getKey().toString();
+            String existValue = state.getString(key);
+
+            if (!existValue.isBlank()) return;
+
+            String value = (String) pList.stream().findFirst().orElse(null);
+            assert value != null;
+
+            state.setString(key, value);
         });
     }
 
