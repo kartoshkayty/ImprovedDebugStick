@@ -38,6 +38,8 @@ public class PlayerInteract implements Listener {
 
         if (block == null || item == null || item.getType() != Material.DEBUG_STICK) return;
 
+        setInitialItemNBT(item);
+
         boolean deny = isBlockedBlock(block) || hasBlockedProperties(item, block);
         if (deny) {
             String message = Optional.ofNullable(main.getConfig().getString("message")).orElse("<red>Вы не можете этого сделать!</red>");
@@ -55,6 +57,15 @@ public class PlayerInteract implements Listener {
         if (isSlab) {
             event.setCancelled(true);
         }
+    }
+
+    private void setInitialItemNBT(ItemStack item) {
+        NBT.modifyComponents(item, (nbt) -> {
+            ReadWriteNBT state = nbt.getOrCreateCompound("minecraft:debug_stick_state");
+            if (!state.getKeys().isEmpty()) return;
+
+            state.setString(Material.POWERED_RAIL.getKey().toString(), "powered");
+        });
     }
 
     private boolean handleSlab(Block block) {
@@ -87,12 +98,12 @@ public class PlayerInteract implements Listener {
 
     private boolean hasBlockedProperties(ItemStack item, Block block) {
         ReadWriteNBT nbt = NBT.itemStackToNBT(item);
-        ReadWriteNBT stick = nbt.getCompound("components");
-        if (stick == null) {
+        ReadWriteNBT components = nbt.getCompound("components");
+        if (components == null) {
             return false;
         }
 
-        ReadWriteNBT state = stick.getCompound("minecraft:debug_stick_state");
+        ReadWriteNBT state = components.getCompound("minecraft:debug_stick_state");
         if (state == null) {
             return false;
         }
