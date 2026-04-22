@@ -8,3 +8,7 @@ blacklist:
   - material: SNOW
     deny_block: false # Отключить блок полностью
     properties: []    # Отключить конкретные свойства
+
+# Глобальная блокировка параметров палки
+properties_blacklist:
+  - waterlogged

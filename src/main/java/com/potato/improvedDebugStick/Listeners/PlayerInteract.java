@@ -18,10 +18,8 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.ItemStack;
 
 import java.awt.*;
-import java.util.ArrayList;
+import java.util.*;
 import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
 
 public class PlayerInteract implements Listener {
     private final Main main;
@@ -79,22 +77,12 @@ public class PlayerInteract implements Listener {
     }
 
     private boolean isBlockedBlock(Block block) {
-        List<BlacklistItem> raw = new ArrayList<>();
-        main.getConfig().getList("blacklist", raw);
-
-        for (BlacklistItem item : raw) {
-            Material material = Material.getMaterial(item.material());
-            if (material == null) {
-                main.getLogger().info(item.material() + " is not material!");
-                continue;
-            }
-
-            if (material == block.getType() && item.deny_block()) {
-                return true;
-            }
+        Map<?, ?> item = findByMaterial(block.getType());
+        if (item == null) {
+            return false;
         }
 
-        return false;
+        return (boolean) item.get("deny_block");
     }
 
     private boolean hasBlockedProperties(ItemStack item, Block block) {
@@ -116,17 +104,42 @@ public class PlayerInteract implements Listener {
             return false;
         }
 
-        List<BlacklistItem> raw = new ArrayList<>();
-        main.getConfig().getList("blacklist", raw);
+        boolean globalBlocked = isBlockedProperty(currentProperty);
 
-        Optional<BlacklistItem> nullableBItem = raw
-                .stream()
-                .filter(
-                        (o) -> Objects.equals(o.material(), block.getType().toString()))
-                .findFirst();
-        if (nullableBItem.isEmpty()) return false;
+        if (globalBlocked) {
+            return true;
+        }
 
-        BlacklistItem blacklistItem = nullableBItem.get();
-        return blacklistItem.properties().contains(currentProperty);
+        Map<?, ?> blacklistItem = findByMaterial(block.getType());
+        if (blacklistItem == null) {
+            return false;
+        }
+
+        List<?> denyProperties = (List<?>) blacklistItem.get("properties");
+        return denyProperties.contains(currentProperty);
+    }
+
+    private boolean isBlockedProperty(String property) {
+        List<String> blacklist = main.getConfig().getStringList("properties_blacklist");
+
+        for (String blockedProperty : blacklist) {
+            if (!blockedProperty.equals(property)) continue;
+            return true;
+        }
+
+        return false;
+    }
+
+    private Map<?, ?> findByMaterial(Material material) {
+        List<Map<?, ?>> blacklist = main.getConfig().getMapList("blacklist");
+
+        for (Map<?, ?> item : blacklist) {
+            String rawMaterial = (String) item.get("material");
+            if (!rawMaterial.equals(material.toString())) continue;
+
+            return item;
+        }
+
+        return null;
     }
 }
