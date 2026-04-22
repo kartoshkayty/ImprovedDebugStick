@@ -5,4 +5,6 @@ message: Вы не можете этого сделать!
 # Список enum'а Material
 # https://jd.papermc.io/paper/26.1.2/org/bukkit/Material.html
 blacklist:
-  - SNOW
+  - material: SNOW
+    deny_block: false # Отключить блок полностью
+    properties: []    # Отключить конкретные свойства

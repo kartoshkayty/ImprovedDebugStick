@@ -1,6 +1,7 @@
 package com.potato.improvedDebugStick.Listeners;
 
 import com.potato.improvedDebugStick.Main;
+import com.potato.improvedDebugStick.Structures.BlacklistItem;
 import de.tr7zw.changeme.nbtapi.NBT;
 import de.tr7zw.changeme.nbtapi.iface.ReadWriteNBT;
 import net.kyori.adventure.text.Component;
@@ -19,6 +20,7 @@ import org.bukkit.inventory.ItemStack;
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 public class PlayerInteract implements Listener {
@@ -38,7 +40,7 @@ public class PlayerInteract implements Listener {
 
         if (block == null || item == null || item.getType() != Material.DEBUG_STICK) return;
 
-        boolean deny = isBlockedBlock(block) || isWaterlogged(item, block);
+        boolean deny = isBlockedBlock(block) || hasBlockedProperties(item, block);
         if (deny) {
             String message = Optional.ofNullable(main.getConfig().getString("message")).orElse("<red>Вы не можете этого сделать!</red>");
             Component parsed = MiniMessage.miniMessage().deserialize(message);
@@ -77,23 +79,25 @@ public class PlayerInteract implements Listener {
     }
 
     private boolean isBlockedBlock(Block block) {
-        List<String> raw = main.getConfig().getStringList("blacklist");
+        List<BlacklistItem> raw = new ArrayList<>();
+        main.getConfig().getList("blacklist", raw);
 
-        for (String blockLike : raw) {
-            try {
-                Material parsed = Material.valueOf(blockLike);
-                if (parsed != block.getType()) continue;
+        for (BlacklistItem item : raw) {
+            Material material = Material.getMaterial(item.material());
+            if (material == null) {
+                main.getLogger().info(item.material() + " is not material!");
+                continue;
+            }
 
+            if (material == block.getType() && item.deny_block()) {
                 return true;
-            } catch (IllegalArgumentException _ignored) {
-                main.getLogger().info(blockLike + " is not a material!");
             }
         }
 
         return false;
     }
 
-    private boolean isWaterlogged(ItemStack item, Block block) {
+    private boolean hasBlockedProperties(ItemStack item, Block block) {
         ReadWriteNBT nbt = NBT.itemStackToNBT(item);
         ReadWriteNBT stick = nbt.getCompound("components");
         if (stick == null) {
@@ -112,6 +116,17 @@ public class PlayerInteract implements Listener {
             return false;
         }
 
-        return currentProperty.equals("waterlogged");
+        List<BlacklistItem> raw = new ArrayList<>();
+        main.getConfig().getList("blacklist", raw);
+
+        Optional<BlacklistItem> nullableBItem = raw
+                .stream()
+                .filter(
+                        (o) -> Objects.equals(o.material(), block.getType().toString()))
+                .findFirst();
+        if (nullableBItem.isEmpty()) return false;
+
+        BlacklistItem blacklistItem = nullableBItem.get();
+        return blacklistItem.properties().contains(currentProperty);
     }
 }
