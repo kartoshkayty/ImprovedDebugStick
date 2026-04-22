@@ -1,0 +1,8 @@
+# Есть поддержка MiniMessage
+# https://docs.papermc.io/adventure/minimessage/format/
+message: Вы не можете этого сделать!
+
+# Список enum'а Material
+# https://jd.papermc.io/paper/26.1.2/org/bukkit/Material.html
+blacklist:
+  - SNOW

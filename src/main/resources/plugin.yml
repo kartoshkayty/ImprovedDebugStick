@@ -1,0 +1,8 @@
+name: ImprovedDebugStick
+version: '${version}'
+
+main: com.potato.improvedDebugStick.Main
+api-version: '1.21.11'
+load: POSTWORLD
+
+
