@@ -1,15 +1,17 @@
 package com.potato.improvedDebugStick.Listeners;
 
 import com.potato.improvedDebugStick.Main;
-import com.potato.improvedDebugStick.Structures.BlacklistItem;
 import de.tr7zw.changeme.nbtapi.NBT;
 import de.tr7zw.changeme.nbtapi.iface.ReadWriteNBT;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Property;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.type.Slab;
+import org.bukkit.craftbukkit.block.CraftBlock;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -38,8 +40,6 @@ public class PlayerInteract implements Listener {
 
         if (block == null || item == null || item.getType() != Material.DEBUG_STICK) return;
 
-        setInitialItemNBT(item, block);
-
         boolean deny = isBlockedBlock(block) || hasBlockedProperties(item, block);
         if (deny) {
             String message = Optional.ofNullable(main.getConfig().getString("message")).orElse("<red>Вы не можете этого сделать!</red>");
@@ -57,28 +57,6 @@ public class PlayerInteract implements Listener {
         if (isSlab) {
             event.setCancelled(true);
         }
-    }
-
-    private void setInitialItemNBT(ItemStack item, Block block) {
-        NBT.modifyComponents(item, (nbt) -> {
-            ReadWriteNBT state = nbt.getOrCreateCompound("minecraft:debug_stick_state");
-
-            Map<?, ?> bList = findByMaterial(block.getType());
-            if (bList == null) return;
-
-            List<?> pList = (List<?>) bList.get("properties");
-            if (pList.isEmpty()) return;
-
-            String key = block.getType().getKey().toString();
-            String existValue = state.getString(key);
-
-            if (!existValue.isBlank()) return;
-
-            String value = (String) pList.stream().findFirst().orElse(null);
-            assert value != null;
-
-            state.setString(key, value);
-        });
     }
 
     private boolean handleSlab(Block block) {
@@ -113,12 +91,12 @@ public class PlayerInteract implements Listener {
         ReadWriteNBT nbt = NBT.itemStackToNBT(item);
         ReadWriteNBT components = nbt.getCompound("components");
         if (components == null) {
-            return false;
+            return defaultPropertyIsBlocked(block);
         }
 
         ReadWriteNBT state = components.getCompound("minecraft:debug_stick_state");
         if (state == null) {
-            return false;
+            return defaultPropertyIsBlocked(block);
         }
 
         NamespacedKey key = block.getType().getKey();
@@ -128,19 +106,34 @@ public class PlayerInteract implements Listener {
             return false;
         }
 
-        boolean globalBlocked = isBlockedProperty(currentProperty);
+        return isBlockedProperty(block.getType(), currentProperty);
+    }
 
-        if (globalBlocked) {
+    private boolean defaultPropertyIsBlocked(Block block) {
+        BlockState state = ((CraftBlock) block).getNMS();
+        Collection<Property<?>> properties = state.getProperties();
+        Property<?> first = properties.stream().findFirst().orElse(null);
+
+        if (first == null) {
+            return false;
+        }
+
+        String name = first.getName();
+        return isBlockedProperty(block.getType(), name);
+    }
+
+    private boolean isBlockedProperty(Material material, String property) {
+        if (isBlockedProperty(property)) {
             return true;
         }
 
-        Map<?, ?> blacklistItem = findByMaterial(block.getType());
+        Map<?, ?> blacklistItem = findByMaterial(material);
         if (blacklistItem == null) {
             return false;
         }
 
-        List<?> denyProperties = (List<?>) blacklistItem.get("properties");
-        return denyProperties.contains(currentProperty);
+        List<?> blockedProps = (List<?>) blacklistItem.get("properties");
+        return blockedProps.contains(property);
     }
 
     private boolean isBlockedProperty(String property) {
