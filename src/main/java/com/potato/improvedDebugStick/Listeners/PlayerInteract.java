@@ -102,8 +102,8 @@ public class PlayerInteract implements Listener {
         NamespacedKey key = block.getType().getKey();
         String currentProperty = state.getString(key.toString());
 
-        if (currentProperty == null) {
-            return false;
+        if (currentProperty == null || currentProperty.isBlank()) {
+            return defaultPropertyIsBlocked(block);
         }
 
         return isBlockedProperty(block.getType(), currentProperty);
